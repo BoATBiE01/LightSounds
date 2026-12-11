@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Sound to Light</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2b303b;
+  --text:#eef0f4; --muted:#a0a8b6; --accent:#4cc2ff; --ok:#56d6a0; --warn:#f5b942;
+  --alert:#2b303b; --alert-fg:#fff;
+  --radius:18px;
+  font-family:"Sarabun","Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);font-size:16px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.2rem;letter-spacing:.2px}
+.logo svg{width:30px;height:30px}
+.logo small{display:block;font-weight:400;color:var(--muted);font-size:.78rem;margin-top:-4px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:#6b7280}
+.pill.on .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(86,214,160,.18)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:500;transition:background .15s,transform .05s}
+.btn:hover{background:#262b36}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);color:#04202e;border-color:transparent;font-weight:700}
+.btn.primary:hover{background:#6fd0ff}
+.btn.danger{border-color:#6b2f33;color:#ffb4b8}
+.btn.small{padding:6px 10px;font-size:.88rem;border-radius:10px}
+.btn svg{width:18px;height:18px;flex:none}
+
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;padding:18px 20px 28px;max-width:1280px;margin:0 auto}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{margin:0 0 10px;font-size:1rem;font-weight:700;color:var(--muted);letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+.card h2 .grow{flex:1}
+
+/* ---- stage ---- */
+#stage{position:relative;overflow:hidden;border-radius:var(--radius);min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 20px;text-align:center;background:var(--panel);border:1px solid var(--line);transition:background .12s,color .12s}
+#stage[data-state="alert"]{background:var(--alert);color:var(--alert-fg);border-color:transparent}
+#stage[data-state="alert"].dim{background:var(--alert-dim)}
+#stageIcon svg{width:min(34vw,170px);height:min(34vw,170px);stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#stageTitle{font-size:clamp(1.8rem,5.5vw,3.3rem);font-weight:700;line-height:1.2;margin:0}
+#stageSub{font-size:1.05rem;opacity:.85;min-height:1.6em}
+#stage[data-state="off"] #stageTitle,#stage[data-state="idle"] #stageTitle{font-size:clamp(1.4rem,4vw,2.2rem)}
+#stage[data-state="off"],#stage[data-state="idle"]{color:var(--text)}
+#stage[data-state="idle"] #stageIcon{animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#stage[data-state="idle"] #stageIcon{animation:none}}
+.stageTools{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:2}
+#stage:fullscreen{border-radius:0;min-height:100vh}
+.vibTag{position:absolute;left:12px;bottom:10px;font-size:.82rem;opacity:.75;z-index:2}
+
+/* ---- live transcript ---- */
+.transcriptBox{display:flex;flex-direction:column;gap:10px}
+.transcriptLive{min-height:72px;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:1.05rem}
+.transcriptLive .hint{color:var(--muted);font-size:.85rem}
+#transcriptHistory{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#transcriptHistory li{padding:9px 11px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+#transcriptHistory small{display:block;color:var(--muted);font-size:.78rem;margin-bottom:3px}
+#transcriptHistory .empty{text-align:center;color:var(--muted);border:1px dashed var(--line);background:none}
+.transcriptActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.transcriptStatus{color:var(--muted);font-size:.85rem}
+
+/* ---- meter ---- */
+.meter{position:relative;height:16px;border-radius:999px;background:#0c0e12;border:1px solid var(--line);overflow:hidden}
+.meter .bar{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#2f8f6b,#56d6a0);border-radius:999px;transition:width .06s linear}
+.meter.hot .bar{background:linear-gradient(90deg,#d49a2a,#f5b942)}
+.meter .thr{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;opacity:.9;border-radius:2px}
+.meterRow{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-top:6px}
+.meterRow b{color:var(--text);font-variant-numeric:tabular-nums}
+
+/* ---- spectrogram ---- */
+.specWrap{position:relative;border-radius:12px;overflow:hidden;background:#05070a;border:1px solid var(--line)}
+#spec{display:block;width:100%;height:210px}
+.specTicks{position:absolute;right:6px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;padding:4px 0;pointer-events:none;font-size:.72rem;color:#cdd3de;text-shadow:0 0 3px #000,0 0 3px #000}
+.specBand{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.25);font-size:.7rem;color:#e8edf5;padding-left:6px;pointer-events:none;text-shadow:0 0 3px #000}
+.specEmpty{position:absolute;inset:0;display:grid;place-items:center;color:#7d8696;font-size:.95rem;pointer-events:none}
+
+/* ---- test ---- */
+.testGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.testBtn{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;text-align:left;font-weight:500}
+.testBtn:hover{background:#262b36}
+.testBtn i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.testBtn i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.check{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--muted);font-size:.92rem}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+
+/* ---- history ---- */
+.stats{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.stat{display:grid;grid-template-columns:92px 1fr 28px;align-items:center;gap:8px;font-size:.88rem;color:var(--muted)}
+.stat .track{height:10px;background:#0c0e12;border-radius:999px;overflow:hidden}
+.stat .fill{height:100%;border-radius:999px;width:0;transition:width .3s}
+.stat b{color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
+#hist{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#hist li{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+#hist li .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+#hist li .ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#hist li small{color:var(--muted);display:block;font-variant-numeric:tabular-nums}
+#hist .empty{display:block;text-align:center;color:var(--muted);background:none;border:1px dashed var(--line);padding:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* ---- details / about ---- */
+details{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px}
+summary{cursor:pointer;padding:12px 0;font-weight:700;color:var(--muted)}
+details .body{padding:0 0 14px;color:#cfd5e0;font-size:.95rem}
+details ol,details ul{padding-left:20px;margin:6px 0}
+table.t{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:top}
+table.t th{color:var(--muted);font-weight:500}
+.note{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--warn);background:#221d10;border-radius:8px;color:#f1dcab;font-size:.9rem}
+
+/* ---- dialog ---- */
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);padding:0;width:min(560px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dHead{display:flex;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.dHead h3{margin:0;flex:1;font-size:1.1rem}
+.dBody{padding:6px 18px 18px;overflow:auto;max-height:calc(90vh - 70px)}
+.field{padding:12px 0;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:none}
+.field label.t{display:flex;justify-content:space-between;gap:10px;font-weight:500;margin-bottom:6px}
+.field label.t b{color:var(--accent);font-variant-numeric:tabular-nums}
+.field p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.typeRow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0}
+.typeRow .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.typeRow .ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.typeRow input[type=color]{width:44px;height:34px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+.toggle{display:flex;align-items:center;gap:10px}
+.toggle input{width:20px;height:20px;accent-color:var(--accent)}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#222733;border:1px solid var(--line);color:var(--text);padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+footer{text-align:center;color:var(--muted);font-size:.82rem;padding:6px 16px 28px}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;padding:14px}
+  .col{display:contents}
+  #stage{position:sticky;top:8px;z-index:5;min-height:250px;padding:20px 14px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+  #stage{order:1} #secTranscript{order:2} #secTest{order:3} #secMeter{order:4} #secHist{order:5} #secSpec{order:6}
+  #stageIcon svg{width:min(26vw,110px);height:min(26vw,110px)}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="9" fill="#171a21" stroke="#2b303b"/>
+      <path d="M6 16h2.5l2-6 3 12 3.5-16 3 14 1.5-4H26" stroke="#4cc2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="26" cy="6.5" r="2.2" fill="#f5b942"/>
+    </svg>
+    <div>Sound to Light<small>แปลงเสียงเป็นแสง · ตัวช่วยสำหรับผู้พิการทางการได้ยิน</small></div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="micPill"><span class="dot"></span><span id="micText">ไมโครโฟนปิดอยู่</span></span>
+  <button class="btn primary" id="btnMic" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+    <span id="btnMicText">เริ่มฟัง</span>
+  </button>
+  <button class="btn" id="btnSettings" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    ตั้งค่า
+  </button>
+</header>
+
+<main>
+  <div class="col">
+    <section id="stage" data-state="off" aria-label="หน้าจอแจ้งเตือนเสียง">
+      <div class="stageTools">
+        <button class="btn small" id="btnFull" type="button" aria-label="แสดงเต็มจอ">⛶ เต็มจอ</button>
+      </div>
+      <div id="stageIcon" aria-hidden="true"></div>
+      <h1 id="stageTitle">กด “เริ่มฟัง” เพื่อเปิดไมโครโฟน</h1>
+      <div id="stageSub">หรือลองกดปุ่มเสียงทดสอบทางด้านขวาได้เลย โดยไม่ต้องเปิดไมค์</div>
+      <div class="vibTag" id="vibTag"></div>
+    </section>
+    <div id="live" class="sr" aria-live="assertive"></div>
+
+    <section class="card" id="secTranscript">
+      <h2>คำบรรยายเสียงพูด <span class="spacer"></span><span class="transcriptStatus" id="transcriptStatus">ปิดอยู่</span></h2>
+      <div class="transcriptBox">
+        <div class="transcriptLive" aria-live="polite">
+          <div id="transcriptInterim" class="hint">ข้อความที่กำลังพูดจะแสดงตรงนี้</div>
+        </div>
+        <div class="transcriptActions">
+          <button class="btn primary" id="btnTranscript" type="button">เปิดคำบรรยาย</button>
+          <button class="btn small danger" id="btnClearTranscript" type="button">ล้างประวัติข้อความ</button>
+        </div>
+        <div><b>ประวัติข้อความที่พูดจบแล้ว</b></div>
+        <ul id="transcriptHistory"><li class="empty">ยังไม่มีข้อความ</li></ul>
+        <p class="transcriptStatus">ต้องเปิดไมโครโฟนก่อน และเบราว์เซอร์ต้องรองรับการรู้จำเสียงพูดภาษาไทย</p>
+      </div>
+    </section>
+
+    <section class="card" id="secMeter">
+      <h2>ระดับเสียง <span class="grow"></span><span id="thrLabel" style="font-weight:400"></span></h2>
+      <div class="meter" id="meter"><div class="bar" id="meterBar"></div><div class="thr" id="meterThr" title="เกณฑ์ความดัง"></div></div>
+      <div class="meterRow"><span>เงียบ</span><span><b id="dbNow">--</b> dBFS</span><span>ดังมาก</span></div>
+    </section>
+
+    <section class="card" id="secSpec">
+      <h2>สเปกโตรแกรม (ความถี่ตามเวลา)</h2>
+      <div class="specWrap">
+        <canvas id="spec" width="720" height="240"></canvas>
+        <div class="specBand" style="top:calc(100% - 100% * 4500 / 6000)">เตือนภัย ≈ 2–4.5 kHz</div>
+        <div class="specBand" style="top:calc(100% - 100% * 2000 / 6000)"></div>
+        <div class="specTicks"><span>6 kHz</span><span>4 kHz</span><span>2 kHz</span><span>0</span></div>
+        <div class="specEmpty" id="specEmpty">เริ่มฟังหรือเล่นเสียงทดสอบเพื่อดูความถี่</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" id="secTest">
+      <h2>ทดลองเสียง</h2>
+      <div class="testGrid" id="testGrid"></div>
+      <label class="check"><input type="checkbox" id="chkSpeaker"> ส่งเสียงออกลำโพงด้วย (ให้ไมค์จับเสียงจริง)</label>
+    </section>
+
+    <section class="card" id="secHist">
+      <h2>สถิติและประวัติ <span class="grow"></span><span id="histCount" style="font-weight:400"></span></h2>
+      <div class="stats" id="stats"></div>
+      <ul id="hist"></ul>
+      <div class="row">
+        <button class="btn small" id="btnCsv" type="button">⬇ ส่งออก CSV</button>
+        <button class="btn small danger" id="btnClear" type="button">ล้างประวัติ</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div style="max-width:1280px;margin:0 auto;padding:0 20px 14px">
+<details>
+  <summary>หลักการทำงานและเหตุผลการออกแบบ</summary>
+  <div class="body">
+    <ol>
+      <li><b>รับเสียง</b> จากไมโครโฟนผ่าน Web Audio API (ปิดการตัดเสียงรบกวนและ AGC เพื่อให้ได้เสียงดิบ)</li>
+      <li><b>วิเคราะห์ทุก ~0.17 วินาที</b> ด้วย FFT 8192 จุด หาค่าความดัง ความถี่เด่น ความเป็นโทน (tonal ratio) crest factor และการเปลี่ยนแปลงของ envelope</li>
+      <li><b>จำแนกด้วยกฎ</b> แล้วแสดงผลด้วย “แสง + ไอคอน + ข้อความ + การสั่น” พร้อมกัน ไม่พึ่งสีอย่างเดียว</li>
+    </ol>
+    <table class="t">
+      <tr><th>ประเภท</th><th>ลักษณะที่ใช้ตัดสิน</th><th>การสั่น (มือถือ)</th></tr>
+      <tr><td>กริ่ง</td><td>โทนบริสุทธิ์ ความถี่ 400–2000 Hz</td><td>สั้น-สั้น</td></tr>
+      <tr><td>เคาะประตู</td><td>impulse สั้น พลังงานกระจุกในเวลา (crest factor สูง)</td><td>สั้น 3 ครั้ง</td></tr>
+      <tr><td>เตือนภัย</td><td>โทนสูง 2–4.5 kHz และต้องเกิดต่อเนื่อง</td><td>ยาว 3 ครั้ง</td></tr>
+      <tr><td>เสียงพูด</td><td>พลังงานในย่าน 80–3400 Hz และ envelope แกว่งตามพยางค์</td><td>สั้น 1 ครั้ง</td></tr>
+    </table>
+    <ul>
+      <li><b>การเข้าถึง:</b> สีใช้ชุด Okabe-Ito ที่คนตาบอดสีส่วนใหญ่แยกได้ ตัวอักษรเลือกขาว/ดำอัตโนมัติให้คอนทราสต์ดี ผู้ใช้เปลี่ยนสีได้เอง</li>
+      <li><b>ความปลอดภัยต่อแสง:</b> กะพริบเพียง 2 ครั้ง/วินาที (ต่ำกว่า 3 Hz) นาน 4 วินาที โดยสลับระหว่างสีกับสีที่มืดลง ไม่สลับขาว-ดำจัด และปิดได้ในตั้งค่า (ปิดให้อัตโนมัติถ้าระบบตั้งลดการเคลื่อนไหว)</li>
+      <li><b>ลดการแจ้งเตือนผิด:</b> เกณฑ์ความดังปรับได้/ปรับอัตโนมัติตามเสียงรอบตัว มีระยะหน่วงก่อนแจ้งซ้ำ</li>
+      <li><b>ความเป็นส่วนตัว:</b> ระบบจำแนกเสียงเดิมประมวลผลบนอุปกรณ์และไม่บันทึกเสียง ส่วน Speech to Text ใช้บริการรู้จำเสียงของเบราว์เซอร์ ซึ่งอาจส่งเสียงไปประมวลผลภายนอกตามผู้ให้บริการ ควรตรวจสอบนโยบายความเป็นส่วนตัวก่อนใช้งาน</li>
+    </ul>
+    <p class="note">เป็นเพียงตัวช่วยเสริม ไม่ใช่ตัวแทนอุปกรณ์ความปลอดภัยที่ได้มาตรฐาน เช่น เครื่องตรวจจับควัน และอาจจำแนกผิดพลาดได้ โดยเฉพาะในที่เสียงดังหรือเสียงรบกวนซับซ้อน</p>
+  </div>
+</details>
+</div>
+
+<footer>Sound to Light · Final Project วิชา Light and Sound</footer>
+
+<dialog id="dlg">
+  <div class="dHead"><h3>ตั้งค่า</h3><button class="btn small" id="dlgClose" type="button">ปิด</button></div>
+  <div class="dBody">
+    <div class="field">
+      <label class="t" for="rngThr">เกณฑ์ความดัง <b id="vThr"></b></label>
+      <input type="range" id="rngThr" min="-75" max="-15" step="1">
+      <p>ค่าต่ำ = ไวขึ้น (จับเสียงเบาได้) ค่าสูง = จับเฉพาะเสียงดัง</p>
+      <div class="row"><button class="btn small" id="btnCal" type="button">ปรับอัตโนมัติตามเสียงรอบตัว</button></div>
+      <p>กดแล้วรักษาความเงียบปกติของห้องไว้ประมาณ 3 วินาที (ต้องเปิดไมค์ก่อน)</p>
+    </div>
+    <div class="field">
+      <label class="t" for="rngCool">หน่วงก่อนแจ้งเตือนซ้ำ <b id="vCool"></b></label>
+      <input type="range" id="rngCool" min="1" max="15" step="1">
+    </div>
+    <div class="field">
+      <label class="toggle"><input type="checkbox" id="chkFlash"> กะพริบแสง (2 ครั้ง/วินาที)</label>
+      <p>ปิดได้สำหรับผู้ที่ไวต่อแสง</p>
+    </div>
+    <div class="field">
+      <label class="toggle"><input type="checkbox" id="chkVib"> สั่นเตือน (เฉพาะอุปกรณ์ที่รองรับ)</label>
+      <p id="vibSupport"></p>
+    </div>
+    <div class="field">
+      <label class="toggle"><input type="checkbox" id="chkWake"> เปิดหน้าจอค้างไว้ขณะฟัง</label>
+    </div>
+    <div class="field">
+      <div style="font-weight:500">ประเภทเสียงและสี</div>
+      <div id="typeRows"></div>
+    </div>
+    <div class="field"><button class="btn danger" id="btnReset" type="button">คืนค่าเริ่มต้น</button></div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+/* CORE-START */
+const BLOCK = 8192;
+const LABELS = {
+  doorbell:{th:"มีคนกดกริ่ง", short:"กริ่ง", vib:[200,100,200]},
+  knock:   {th:"มีคนเคาะประตู", short:"เคาะประตู", vib:[80,60,80,60,80]},
+  alarm:   {th:"ตรวจพบเสียงเตือนภัย!", short:"เตือนภัย", vib:[500,150,500,150,500]},
+  speech:  {th:"ตรวจพบเสียงพูด", short:"เสียงพูด", vib:[60]},
+  other:   {th:"ตรวจพบเสียงดังอื่น ๆ", short:"เสียงอื่น ๆ", vib:[100]}
+};
+const DEFAULT_COLORS = {doorbell:"#0072B2", knock:"#E69F00", alarm:"#D55E00", speech:"#009E73", other:"#7F7F7F"};
+
+function fftInPlace(re, im){
+  const n = re.length;
+  for (let i=1, j=0; i<n; i++){
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j){ let t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; }
+  }
+  for (let len=2; len<=n; len<<=1){
+    const ang = -2*Math.PI/len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i=0; i<n; i+=len){
+      let cr=1, ci=0;
+      for (let k=0; k<len/2; k++){
+        const a=i+k, b=i+k+len/2;
+        const xr = re[b]*cr - im[b]*ci, xi = re[b]*ci + im[b]*cr;
+        re[b]=re[a]-xr; im[b]=im[a]-xi; re[a]+=xr; im[a]+=xi;
+        const t = cr*wr - ci*wi; ci = cr*wi + ci*wr; cr = t;
+      }
+    }
+  }
+}
+
+function analyze(x, sr){
+  const N = x.length;
+  let mean = 0;
+  for (let i=0; i<N; i++) mean += x[i];
+  mean /= N;
+  const xc = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N);
+  let sumsq = 0, peakAbs = 0;
+  for (let i=0; i<N; i++){
+    const v = x[i]-mean; xc[i]=v; sumsq += v*v;
+    const a = Math.abs(v); if (a > peakAbs) peakAbs = a;
+    re[i] = v * (0.5 - 0.5*Math.cos(2*Math.PI*i/(N-1)));
+  }
+  const rms = Math.sqrt(sumsq/N + 1e-12);
+  const db = 20*Math.log10(rms + 1e-9);
+  fftInPlace(re, im);
+  const half = N/2 + 1, spec = new Float64Array(half);
+  let total = 1e-12, peak = 0;
+  for (let k=0; k<half; k++){
+    spec[k] = re[k]*re[k] + im[k]*im[k];
+    total += spec[k];
+    if (spec[k] > spec[peak]) peak = k;
+  }
+  let tn = 0;
+  for (let k=Math.max(0,peak-3); k<=Math.min(half-1,peak+3); k++) tn += spec[k];
+  const binHz = sr/N;
+  // pitch strength: autocorrelation (จาก power spectrum) ที่ lag 2.5-12.5 ms (80-400 Hz) แยกเสียงมีระดับเสียงออกจากเสียงรบกวนกว้าง ๆ
+  const ar = new Float64Array(N), ai = new Float64Array(N);
+  for (let k=0; k<half; k++){ ar[k] = spec[k]; if (k>0 && k<N/2) ar[N-k] = spec[k]; }
+  fftInPlace(ar, ai);
+  const lagLo = Math.floor(sr/400), lagHi = Math.min(Math.ceil(sr/80), N/2-1);
+  let pk = 0; for (let l=lagLo; l<=lagHi; l++) if (ar[l] > pk) pk = ar[l];
+  const pitch = pk/(ar[0]+1e-12);
+  const band = (a,b) => { let s=0; for (let k=0;k<half;k++){ const f=k*binHz; if (f>=a && f<b) s+=spec[k]; } return s/total; };
+  // envelope 10 ms
+  const es = Math.max(1, Math.round(0.01*sr)), m = Math.floor(N/es);
+  const env = new Float64Array(m);
+  let envMax = 0, envSum = 0;
+  for (let j=0; j<m; j++){
+    let s=0; for (let i=0;i<es;i++){ const v=xc[j*es+i]; s+=v*v; }
+    env[j] = Math.sqrt(s/es + 1e-12); envSum += env[j]; if (env[j]>envMax) envMax=env[j];
+  }
+  const envMean = envSum/m;
+  let varS=0, act=0;
+  for (let j=0;j<m;j++){ varS += (env[j]-envMean)**2; if (env[j] > 0.3*envMax) act++; }
+  return {
+    db, dom: peak*binHz, tonal: tn/total, pitch,
+    crest: peakAbs/(rms+1e-9), active: act/m,
+    mod: Math.sqrt(varS/m)/(envMean+1e-9),
+    speech_band: band(80,3400), high: band(2000,4500), low: band(50,1000)
+  };
+}
+
+function candidate(f, thr, prevSpeech){
+  if (f.db < thr) return null;
+  // เตือนภัย: พลังงานกระจุกที่ 2-4.5 kHz (รวมบล็อกที่ตัดตรงขอบบี๊บ)
+  if (f.dom >= 2000 && f.dom <= 4500 && (f.tonal > 0.55 || (f.high > 0.85 && f.tonal > 0.2))) return "alarm";
+  // เคาะ: impulse สั้น พลังงานกระจุกในเวลา และไม่ใช่ย่านสูง
+  if (f.crest > 5.0 && f.active < 0.35 && f.high < 0.3 && (f.tonal < 0.6 || f.dom < 400)) return "knock";
+  if (f.tonal > 0.55 && f.dom >= 400 && f.dom < 2000) return "doorbell";
+  // เสียงพูด: ย่านเสียงพูด + envelope แกว่ง + มี pitch (ลดเกณฑ์ลงถ้าบล็อกก่อนหน้าเป็นเสียงพูด)
+  if (f.speech_band > 0.7 && f.crest < 5.0 && f.mod > 0.15 && f.pitch > (prevSpeech ? 0.15 : 0.3)) return "speech";
+  return "other";
+}
+
+class Classifier {
+  constructor() {
+    this.hist = [];
+  }
+
+  update(x, sr, thr) {
+    const f = analyze(x, sr);
+
+    const cand = candidate(
+      f,
+      thr,
+      this.hist.includes("speech")
+    );
+
+    let label = cand;
+
+    // 1. กรองเสียงพื้นหลังที่มีลักษณะค่อนข้างคงที่
+    const steadyNoise =
+      f.active > 0.8 &&
+      f.mod < 0.18 &&
+      f.crest < 4.0;
+
+    // 2. เสียงเตือนภัยต้องรอการยืนยัน
+    if (
+      cand === "alarm" &&
+      !this.hist.includes("alarm")
+    ) {
+      label = null;
+    }
+
+    // 3. เสียงอื่น ๆ ต้องผ่านเงื่อนไขเพิ่มเติม
+    if (cand === "other") {
+      const recentOther = this.hist
+        .slice(-2)
+        .filter(v => v === "other").length;
+
+      const loudEnough = f.db >= thr + 6;
+
+      // ต้องไม่ใช่เสียงพื้นหลังคงที่
+      // และต้องพบเสียงอื่นซ้ำในช่วงที่ผ่านมา
+      label =
+        !steadyNoise &&
+        loudEnough &&
+        recentOther >= 1
+          ? "other"
+          : null;
+    }
+
+    // 4. เก็บประวัติผลจำแนก 3 บล็อกล่าสุด
+    this.hist.push(cand);
+
+    if (this.hist.length > 3) {
+      this.hist.shift();
+    }
+
+    return { label, f };
+  }
+}
+
+/* เสียงสังเคราะห์สำหรับทดสอบ / เดโม */
+function rngMaker(seed){ let a = seed>>>0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14)>>>0)/4294967296; }; }
+function synth(kind, sec, sr, seed){
+  const n = Math.floor(sec*sr), y = new Float32Array(n), rnd = rngMaker(seed||1);
+  const gauss = () => Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
+  if (kind === "alarm"){
+    for (let i=0;i<n;i++){ const t=i/sr; y[i] = ((t%0.4)<0.2 ? 0.4*Math.sin(2*Math.PI*3000*t) : 0); }
+  } else if (kind === "doorbell"){
+    for (const [s0,f] of [[0,880],[0.8,660]])
+      for (let i=Math.floor(s0*sr); i<n; i++){ const tt=i/sr-s0; y[i] += 0.4*Math.sin(2*Math.PI*f*tt)*Math.exp(-tt*2.5); }
+  } else if (kind === "knock"){
+    for (const s0 of [0.1,0.5,0.9]){
+      const i0=Math.floor(s0*sr), k=Math.floor(0.05*sr);
+      for (let j=0;j<k && i0+j<n;j++){ const tt=j/sr; y[i0+j] += 0.8*(Math.sin(2*Math.PI*180*tt)*Math.exp(-tt*90) + 0.3*gauss()*Math.exp(-tt*150)); }
+    }
+  } else if (kind === "speech"){
+    let ph = 0, mx = 1e-9;
+    for (let i=0;i<n;i++){
+      const t=i/sr, f0 = 120 + 25*Math.sin(2*Math.PI*0.7*t);
+      ph += 2*Math.PI*f0/sr;
+      let v=0; for (let h=1;h<20;h++) v += Math.sin(h*ph)/h;
+      const syl = 0.55 + 0.45*Math.pow(Math.sin(2*Math.PI*4*t),2);
+      y[i] = v*syl + 0.15*gauss()*syl; mx = Math.max(mx, Math.abs(y[i]));
+    }
+    for (let i=0;i<n;i++) y[i] = 0.25*y[i]/mx;
+  } else if (kind === "silence"){
+    for (let i=0;i<n;i++) y[i] = 0.0005*gauss();
+  } else if (kind === "fan"){ // เสียงพัดลม/ลมคงที่ ไม่ควรถูกแจ้งเป็นเสียงพูด
+    let lp = 0; for (let i=0;i<n;i++){ lp = 0.9*lp + 0.1*gauss(); y[i] = 0.3*lp*3; }
+  }
+  return y;
+}
+/* CORE-END */
+
+/* ================= APP ================= */
+const $ = s => document.querySelector(s);
+const ICONS = {
+  doorbell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  knock:'<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><circle cx="15" cy="12" r="1"/>',
+  alarm:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+  speech:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>',
+  other:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+  idle:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+const TYPES = Object.keys(LABELS);
+const FLASH_MS = 4000, HOLD_MS = 6000, FLASH_PERIOD = 250; // 4 Hz toggle = 2 ครั้งกะพริบ/วินาที
+
+/* ---------- settings / history ---------- */
+const SKEY = "stl.settings.v1", HKEY = "stl.history.v1";
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DEFAULTS = {threshold:-45, cooldown:4, flash:!reduceMotion, vibrate:true, wake:true, speaker:false,
+  enabled:Object.fromEntries(TYPES.map(k=>[k,true])), colors:{...DEFAULT_COLORS}};
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function loadJSON(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+let S = (() => { const d = clone(DEFAULTS), s = loadJSON(SKEY, {}); Object.assign(d, s); d.enabled = {...DEFAULTS.enabled, ...(s.enabled||{})}; d.colors = {...DEFAULTS.colors, ...(s.colors||{})}; return d; })();
+let H = loadJSON(HKEY, []);
+const saveS = () => saveJSON(SKEY, S);
+
+/* ---------- ยูทิลิตี้สี ---------- */
+function lumin(hex){ const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+function fgFor(bg){ const L=lumin(bg); return (1.05)/(L+0.05) >= (L+0.05)/0.05 ? "#ffffff" : "#000000"; }
+function tint(hex,a){ return hex + Math.round(a*255).toString(16).padStart(2,"0"); }
+/* สีตอนกะพริบ: ผสมไปทางตรงข้ามกับสีตัวอักษร เพื่อให้ตัวอักษรอ่านได้ชัดตลอด */
+function dimFor(hex, fg){
+  const to = fg === "#000000" ? 255 : 0, mix = 0.32;
+  return "#" + [1,3,5].map(i => Math.round(parseInt(hex.slice(i,i+2),16)*(1-mix) + to*mix).toString(16).padStart(2,"0")).join("");
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg, ms=3200){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"), ms); }
+
+/* ---------- Speech to Text: คำบรรยายเสียงพูด ---------- */
+const TRANSCRIPT_KEY = "stl.transcripts.v1";
+let transcriptEnabled = false;
+let recognition = null;
+let transcriptRestartTimer = null;
+let transcriptHistory = loadJSON(TRANSCRIPT_KEY, []);
+let recognitionSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+function renderTranscriptHistory(){
+  const ul = $("#transcriptHistory");
+  if (!transcriptHistory.length){
+    ul.innerHTML = '<li class="empty">ยังไม่มีข้อความ</li>';
+    return;
+  }
+  ul.innerHTML = transcriptHistory.slice(0,100).map(item =>
+    `<li><small>${new Date(item.t).toLocaleString("th-TH")}</small>${escapeTranscript(item.text)}</li>`
+  ).join("");
+}
+function escapeTranscript(value){
+  return String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
+}
+function setTranscriptStatus(message){
+  $("#transcriptStatus").textContent = message;
+}
+function startTranscript(){
+  if (!recognitionSupported){
+    setTranscriptStatus("เบราว์เซอร์ไม่รองรับ");
+    toast("เบราว์เซอร์นี้ไม่รองรับ Speech to Text ลองใช้ Chrome หรือ Edge เวอร์ชันล่าสุด");
+    transcriptEnabled = false;
+    updateTranscriptButton();
+    return;
+  }
+  if (!micActive){
+    setTranscriptStatus("กรุณาเปิดไมโครโฟนก่อน");
+    toast("กด “เริ่มฟัง” เพื่อเปิดไมโครโฟนก่อนเปิดคำบรรยาย");
+    return;
+  }
+  if (recognition) {
+    try { recognition.start(); } catch(e) {}
+    return;
+  }
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognitionAPI();
+  recognition.lang = "th-TH";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onstart = () => setTranscriptStatus("กำลังแปลงเสียงพูดเป็นข้อความ");
+  recognition.onresult = event => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++){
+      const text = event.results[i][0].transcript.trim();
+      if (event.results[i].isFinal && text){
+        transcriptHistory.unshift({t:Date.now(), text});
+        transcriptHistory = transcriptHistory.slice(0,100);
+        saveJSON(TRANSCRIPT_KEY, transcriptHistory);
+        renderTranscriptHistory();
+      } else if (text) {
+        interim += text + " ";
+      }
+    }
+    $("#transcriptInterim").textContent = interim.trim() || "กำลังรอเสียงพูด...";
+    $("#transcriptInterim").classList.toggle("hint", !interim.trim());
+  };
+  recognition.onerror = event => {
+    if (event.error === "not-allowed" || event.error === "service-not-allowed"){
+      transcriptEnabled = false;
+      updateTranscriptButton();
+      setTranscriptStatus("ไม่ได้รับอนุญาตให้รู้จำเสียง");
+      toast("ไม่ได้รับอนุญาตให้ใช้ Speech to Text กรุณาตรวจสอบสิทธิ์ไมโครโฟน");
+    } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      setTranscriptStatus("เกิดข้อผิดพลาดในการแปลงเสียง");
+    }
+  };
+  recognition.onend = () => {
+    if (transcriptEnabled && micActive){
+      clearTimeout(transcriptRestartTimer);
+      transcriptRestartTimer = setTimeout(() => {
+        if (transcriptEnabled && micActive && recognition){
+          try { recognition.start(); } catch(e) {}
+        }
+      }, 300);
+    } else {
+      setTranscriptStatus(transcriptEnabled ? "รอเปิดไมโครโฟน" : "ปิดอยู่");
+    }
+  };
+  try { recognition.start(); }
+  catch(e){ setTranscriptStatus("ไม่สามารถเริ่มแปลงเสียงได้"); }
+}
+function stopTranscript(){
+  clearTimeout(transcriptRestartTimer);
+  if (recognition){
+    recognition.onend = null;
+    try { recognition.stop(); } catch(e) {}
+    recognition = null;
+  }
+  $("#transcriptInterim").textContent = "ข้อความที่กำลังพูดจะแสดงตรงนี้";
+  $("#transcriptInterim").classList.add("hint");
+  setTranscriptStatus("ปิดอยู่");
+}
+function updateTranscriptButton(){
+  $("#btnTranscript").textContent = transcriptEnabled ? "ปิดคำบรรยาย" : "เปิดคำบรรยาย";
+  $("#btnTranscript").classList.toggle("primary", !transcriptEnabled);
+}
+$("#btnTranscript").onclick = () => {
+  transcriptEnabled = !transcriptEnabled;
+  updateTranscriptButton();
+  if (transcriptEnabled) startTranscript();
+  else stopTranscript();
+};
+$("#btnClearTranscript").onclick = () => {
+  if (transcriptHistory.length && confirm("ล้างประวัติข้อความทั้งหมด?")){
+    transcriptHistory = [];
+    saveJSON(TRANSCRIPT_KEY, transcriptHistory);
+    renderTranscriptHistory();
+  }
+};
+renderTranscriptHistory();
+updateTranscriptButton();
+
+/* ---------- Audio ---------- */
+let ctx=null, analyser=null, stream=null, srcNode=null, proc=null, micActive=false, wakeLock=null;
+const classifier = new Classifier();
+function ensureCtx(){
+  if (!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.45;
+  }
+  if (ctx.state === "suspended") ctx.resume();
+}
+async function startMic(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast("เบราว์เซอร์นี้เปิดไมค์ไม่ได้ ลองใช้ Chrome/Edge/Safari และเปิดผ่าน https หรือ localhost"); return;
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  }catch(e){
+    toast(e && e.name === "NotAllowedError" ? "ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน กรุณาอนุญาตในเบราว์เซอร์แล้วลองอีกครั้ง" : "เปิดไมโครโฟนไม่ได้: " + (e && e.message || e), 5000);
+    return;
+  }
+  ensureCtx();
+  srcNode = ctx.createMediaStreamSource(stream);
+  srcNode.connect(analyser);
+  proc = ctx.createScriptProcessor(BLOCK, 1, 1);
+  proc.onaudioprocess = e => handleBlock(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate);
+  srcNode.connect(proc); proc.connect(ctx.destination); // เอาต์พุตเป็นศูนย์ ไม่มีเสียงสะท้อน
+  micActive = true; classifier.hist = [];
+  if (transcriptEnabled) startTranscript();
+  if (S.wake) requestWake();
+  setMicUI(); setStage("idle");
+}
+function stopMic(){
+  if (proc){ proc.disconnect(); proc.onaudioprocess = null; proc = null; }
+  if (srcNode){ srcNode.disconnect(); srcNode = null; }
+  if (stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+  micActive = false; stopTranscript(); releaseWake(); endAlert(); setMicUI(); setStage("off");
+}
+async function requestWake(){ try{ if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){} }
+function releaseWake(){ try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock = null; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && micActive && S.wake && !wakeLock) requestWake(); });
+
+function setMicUI(){
+  $("#micPill").classList.toggle("on", micActive);
+  $("#micText").textContent = micActive ? "กำลังฟัง" : "ไมโครโฟนปิดอยู่";
+  $("#btnMicText").textContent = micActive ? "หยุดฟัง" : "เริ่มฟัง";
+  $("#btnMic").classList.toggle("primary", !micActive);
+}
+
+/* ---------- ประมวลผลบล็อกเสียง ---------- */
+let levelDb = -90, lastAlert = {}, calib = null;
+function handleBlock(x, sr){
+  const {label, f} = classifier.update(x, sr, S.threshold);
+  if (calib){
+    calib.vals.push(f.db);
+    if (Date.now() >= calib.until) finishCalibration();
+  }
+  if (!label || calib) return;
+  if (!S.enabled[label]) return;
+  trigger(label, f.db);
+}
+function trigger(label, db){
+  const now = Date.now();
+  if (now - (lastAlert[label]||0) < S.cooldown*1000){
+    if (cur && cur.label === label) cur.seen = now; // เสียงเดิมยังอยู่: ต่ออายุการแสดงผล
+    return;
+  }
+  lastAlert[label] = now;
+  H.unshift({t:now, label, db:Math.round(db*10)/10}); if (H.length>200) H.length=200; saveJSON(HKEY, H);
+  renderHistory();
+  showAlert(label, db, now);
+}
+
+/* ---------- Stage ---------- */
+let cur = null, flashUntil = 0;
+function setStage(state){
+  const st = $("#stage"); st.dataset.state = state;
+  if (state !== "alert"){
+    st.classList.remove("dim"); st.style.removeProperty("--alert"); st.style.removeProperty("--alert-fg");
+    $("#stageIcon").innerHTML = svg("idle");
+    $("#stageTitle").textContent = state==="idle" ? "กำลังฟังเสียงรอบตัว…" : "กด “เริ่มฟัง” เพื่อเปิดไมโครโฟน";
+    $("#stageSub").textContent = state==="idle" ? "เมื่อมีเสียงสำคัญ หน้าจอนี้จะเปลี่ยนสีและแจ้งเตือนทันที" : "หรือลองกดปุ่มเสียงทดสอบทางด้านขวาได้เลย โดยไม่ต้องเปิดไมค์";
+    $("#vibTag").textContent = "";
+    document.title = "Sound to Light";
+  }
+}
+function showAlert(label, db, now){
+  const color = S.colors[label] || DEFAULT_COLORS[label], info = LABELS[label];
+  cur = {label, start:now, seen:now};
+  flashUntil = S.flash ? now + FLASH_MS : 0;
+  const st = $("#stage");
+  const fg = fgFor(color);
+  st.style.setProperty("--alert", color); st.style.setProperty("--alert-fg", fg); st.style.setProperty("--alert-dim", dimFor(color, fg));
+  st.dataset.state = "alert"; st.classList.remove("dim");
+  $("#stageIcon").innerHTML = svg(label);
+  $("#stageTitle").textContent = info.th;
+  $("#stageSub").textContent = new Date(now).toLocaleTimeString("th-TH") + "  ·  " + Math.round(db) + " dBFS";
+  $("#live").textContent = info.th + " " + new Date(now).toLocaleTimeString("th-TH");
+  document.title = "● " + info.th;
+  if (S.vibrate && navigator.vibrate){ navigator.vibrate(info.vib); $("#vibTag").textContent = "📳 สั่นเตือนแล้ว"; } else $("#vibTag").textContent = "";
+}
+function endAlert(){ cur = null; flashUntil = 0; if (micActive) setStage("idle"); else setStage("off"); }
+setInterval(() => {
+  const st = $("#stage");
+  if (cur){
+    const now = Date.now();
+    if (now - cur.seen > HOLD_MS){ endAlert(); return; }
+    if (S.flash && now < flashUntil) st.classList.toggle("dim"); else st.classList.remove("dim");
+  }
+}, FLASH_PERIOD);
+
+/* ---------- Meter + spectrogram (วาดทุกเฟรม) ---------- */
+const spec = $("#spec"), sctx = spec.getContext("2d", {willReadFrequently:false});
+sctx.fillStyle = "#05070a"; sctx.fillRect(0,0,spec.width,spec.height);
+const colorMap = (() => { // 256 สี: ดำน้ำเงิน -> ม่วง -> ส้ม -> เหลือง
+  const stops = [[0,[5,7,18]],[60,[40,20,110]],[120,[150,40,130]],[180,[235,100,50]],[230,[250,200,60]],[255,[255,250,200]]], map = [];
+  for (let i=0;i<256;i++){ let a=stops[0], b=stops[stops.length-1]; for (let s=0;s<stops.length-1;s++) if (i>=stops[s][0] && i<=stops[s+1][0]){ a=stops[s]; b=stops[s+1]; break; }
+    const t=(i-a[0])/Math.max(1,b[0]-a[0]); map.push(a[1].map((v,k)=>Math.round(v+(b[1][k]-v)*t))); }
+  return map; })();
+const MAXF = 6000; let acc = 0, lastT = performance.now(), fbuf = null, tbuf = null, specSeen = false;
+function frame(now){
+  const dt = Math.min(100, now - lastT); lastT = now;
+  if (analyser){
+    if (!fbuf){ fbuf = new Uint8Array(analyser.frequencyBinCount); tbuf = new Float32Array(analyser.fftSize); }
+    analyser.getFloatTimeDomainData(tbuf);
+    let s=0; for (let i=0;i<tbuf.length;i++) s += tbuf[i]*tbuf[i];
+    const d = 20*Math.log10(Math.sqrt(s/tbuf.length)+1e-9);
+    levelDb = d > levelDb ? d : levelDb*0.88 + d*0.12;
+    analyser.getByteFrequencyData(fbuf);
+    acc += dt;
+    while (acc >= 16.7){
+      acc -= 16.7;
+      sctx.drawImage(spec, -1, 0);
+      const h = spec.height, maxBin = Math.min(fbuf.length-1, Math.floor(MAXF/(ctx.sampleRate/2)*fbuf.length));
+      const col = sctx.createImageData(1, h);
+      for (let y=0;y<h;y++){
+        const b = Math.floor((1 - y/h)*maxBin), c = colorMap[Math.min(255, Math.max(0, (fbuf[b]-30)*1.45|0))];
+        const o = y*4; col.data[o]=c[0]; col.data[o+1]=c[1]; col.data[o+2]=c[2]; col.data[o+3]=255;
+      }
+      sctx.putImageData(col, spec.width-1, 0);
+    }
+    const act = levelDb > -85;
+    if (act && !specSeen){ specSeen = true; $("#specEmpty").style.display = "none"; }
+  } else levelDb = Math.max(-90, levelDb - 1);
+  const pct = Math.max(0, Math.min(100, (levelDb+80)/80*100));
+  $("#meterBar").style.width = pct + "%";
+  $("#meter").classList.toggle("hot", levelDb >= S.threshold);
+  $("#dbNow").textContent = levelDb <= -89 ? "--" : levelDb.toFixed(0);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function updateThrUI(){
+  $("#meterThr").style.left = Math.max(0, Math.min(100, (S.threshold+80)/80*100)) + "%";
+  $("#thrLabel").textContent = "เกณฑ์ " + S.threshold + " dBFS";
+  $("#vThr").textContent = S.threshold + " dBFS"; $("#rngThr").value = S.threshold;
+}
+
+/* ---------- เสียงทดสอบ ---------- */
+const TESTS = [["doorbell","เสียงกริ่ง"],["knock","เสียงเคาะประตู"],["alarm","เสียงเตือนภัย"],["speech","เสียงพูด"]];
+$("#testGrid").innerHTML = TESTS.map(([k,n]) => `<button class="testBtn" data-k="${k}" type="button"><i style="background:${tint(S.colors[k],0.28)};color:${S.colors[k]}">${svg(k)}</i>${n}</button>`).join("");
+$("#testGrid").addEventListener("click", e => { const b = e.target.closest(".testBtn"); if (b) playTest(b.dataset.k); });
+function playTest(kind){
+  ensureCtx();
+  const sr = ctx.sampleRate, y = synth(kind, 2.4, sr, Date.now() % 100000);
+  const buf = ctx.createBuffer(1, y.length, sr); buf.copyToChannel(y, 0);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = 0.7; src.connect(g);
+  const speaker = $("#chkSpeaker").checked, inject = !speaker || !micActive;
+  if (speaker) g.connect(ctx.destination);
+  if (inject){
+    g.connect(analyser); // ให้สเปกโตรแกรมและมาตรวัดขยับด้วย
+    for (let i=0; i+BLOCK<=y.length; i+=BLOCK){
+      const blk = y.slice(i, i+BLOCK);
+      setTimeout(() => handleBlock(blk, sr), (i+BLOCK)/sr*1000);
+    }
+  } else if (!micActive) toast("เปิดไมค์ก่อน หรือปิดตัวเลือกลำโพง");
+  src.start();
+}
+
+/* ---------- ประวัติ / สถิติ ---------- */
+function renderHistory(){
+  const ul = $("#hist");
+  if (!H.length){ ul.innerHTML = '<li class="empty">ยังไม่มีการแจ้งเตือน</li>'; }
+  else ul.innerHTML = H.slice(0,40).map(h => { const c = S.colors[h.label] || "#888", L = LABELS[h.label] || LABELS.other;
+    return `<li><span class="ic" style="background:${tint(c,0.25)};color:${c}">${svg(h.label in LABELS ? h.label : "other")}</span><span>${L.th.replace("!","")}<small>${new Date(h.t).toLocaleString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",day:"numeric",month:"short"})}</small></span><small>${Math.round(h.db)} dB</small></li>`; }).join("");
+  $("#histCount").textContent = H.length ? H.length + " รายการ" : "";
+  const d0 = new Date(); d0.setHours(0,0,0,0);
+  const today = H.filter(h => h.t >= d0.getTime()), cnt = Object.fromEntries(TYPES.map(k => [k, today.filter(h => h.label===k).length])), mx = Math.max(1, ...Object.values(cnt));
+  $("#stats").innerHTML = TYPES.map(k => `<div class="stat"><span>${LABELS[k].short}</span><span class="track"><span class="fill" style="display:block;width:${cnt[k]/mx*100}%;background:${S.colors[k]}"></span></span><b>${cnt[k]}</b></div>`).join("");
+}
+$("#btnClear").onclick = () => { if (H.length && confirm("ล้างประวัติทั้งหมด?")){ H = []; saveJSON(HKEY, H); renderHistory(); } };
+$("#btnCsv").onclick = () => {
+  if (!H.length) return toast("ยังไม่มีประวัติให้ส่งออก");
+  const rows = ["เวลา,ประเภท,ระดับเสียง(dBFS)"].concat(H.slice().reverse().map(h => `${new Date(h.t).toLocaleString("th-TH")},${(LABELS[h.label]||LABELS.other).short},${h.db}`));
+  const url = URL.createObjectURL(new Blob(["﻿" + rows.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  const a = document.createElement("a"); a.href = url; a.download = "sound-to-light-history.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/* ---------- ตั้งค่า ---------- */
+const dlg = $("#dlg");
+function buildTypeRows(){
+  $("#typeRows").innerHTML = TYPES.map(k => `<div class="typeRow"><span class="ic" style="background:${tint(S.colors[k],0.28)};color:${S.colors[k]}">${svg(k)}</span>
+    <label class="toggle"><input type="checkbox" data-en="${k}" ${S.enabled[k]?"checked":""}> ${LABELS[k].short}</label>
+    <input type="color" data-col="${k}" value="${S.colors[k]}" aria-label="สีของ ${LABELS[k].short}"></div>`).join("");
+}
+function refreshSettingsUI(){
+  updateThrUI();
+  $("#rngCool").value = S.cooldown; $("#vCool").textContent = S.cooldown + " วินาที";
+  $("#chkFlash").checked = S.flash; $("#chkVib").checked = S.vibrate; $("#chkWake").checked = S.wake; $("#chkSpeaker").checked = S.speaker;
+  $("#vibSupport").textContent = navigator.vibrate ? "อุปกรณ์นี้รองรับการสั่น" : "อุปกรณ์/เบราว์เซอร์นี้ไม่รองรับการสั่น (มักใช้ได้บน Android)";
+  buildTypeRows();
+}
+function refreshColorsUI(){
+  $("#testGrid").querySelectorAll(".testBtn").forEach(b => { const k=b.dataset.k, i=b.querySelector("i"); i.style.background = tint(S.colors[k],0.28); i.style.color = S.colors[k]; });
+  renderHistory();
+}
+$("#btnSettings").onclick = () => { refreshSettingsUI(); dlg.showModal(); };
+$("#dlgClose").onclick = () => dlg.close();
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+$("#rngThr").oninput = e => { S.threshold = +e.target.value; saveS(); updateThrUI(); };
+$("#rngCool").oninput = e => { S.cooldown = +e.target.value; saveS(); $("#vCool").textContent = S.cooldown + " วินาที"; };
+$("#chkFlash").onchange = e => { S.flash = e.target.checked; saveS(); };
+$("#chkVib").onchange = e => { S.vibrate = e.target.checked; saveS(); if (S.vibrate && navigator.vibrate) navigator.vibrate(60); };
+$("#chkWake").onchange = e => { S.wake = e.target.checked; saveS(); if (micActive) S.wake ? requestWake() : releaseWake(); };
+$("#chkSpeaker").onchange = e => { S.speaker = e.target.checked; saveS(); };
+$("#typeRows").addEventListener("change", e => {
+  const en = e.target.dataset.en, col = e.target.dataset.col;
+  if (en) S.enabled[en] = e.target.checked;
+  if (col){ S.colors[col] = e.target.value; refreshColorsUI(); const ic = e.target.closest(".typeRow").querySelector(".ic"); ic.style.background = tint(S.colors[col],0.28); ic.style.color = S.colors[col]; }
+  saveS();
+});
+$("#btnReset").onclick = () => { S = clone(DEFAULTS); saveS(); refreshSettingsUI(); refreshColorsUI(); toast("คืนค่าเริ่มต้นแล้ว"); };
+
+/* ปรับเกณฑ์อัตโนมัติตามเสียงรอบตัว */
+$("#btnCal").onclick = () => {
+  if (!micActive) return toast("เปิดไมค์ก่อน (กด “เริ่มฟัง”) แล้วค่อยปรับอัตโนมัติ");
+  calib = {vals:[], until:Date.now()+3200}; $("#btnCal").disabled = true; $("#btnCal").textContent = "กำลังวัดเสียงรอบตัว… (3 วินาที)";
+};
+function finishCalibration(){
+  const v = calib.vals.slice().sort((a,b)=>a-b); calib = null;
+  const floor = v[Math.floor(v.length*0.9)] ?? -60;
+  S.threshold = Math.max(-70, Math.min(-15, Math.round(floor + 10))); saveS(); updateThrUI();
+  $("#btnCal").disabled = false; $("#btnCal").textContent = "ปรับอัตโนมัติตามเสียงรอบตัว";
+  toast("ตั้งเกณฑ์เป็น " + S.threshold + " dBFS (เสียงรอบตัวประมาณ " + Math.round(floor) + ")");
+}
+
+/* ---------- ปุ่มหลัก ---------- */
+$("#btnMic").onclick = () => micActive ? stopMic() : startMic();
+$("#btnFull").onclick = () => { const st = $("#stage"); document.fullscreenElement ? document.exitFullscreen() : (st.requestFullscreen ? st.requestFullscreen() : toast("เบราว์เซอร์นี้ไม่รองรับเต็มจอ")); };
+$("#chkSpeaker").checked = S.speaker;
+
+setStage("off"); updateThrUI(); renderHistory();
+if (!window.isSecureContext && location.protocol !== "file:") toast("ควรเปิดผ่าน https หรือ localhost เพื่อใช้ไมโครโฟน", 6000);
+</script>
+</body>
+</html>
